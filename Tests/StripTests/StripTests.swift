@@ -540,16 +540,18 @@ final class FakePresenter: StripPresenter {
     var begun: [(moves: [String: (from: Rect, to: Rect)], still: [String: Rect])] = []
     var focused: [String?] = []
     var lifted: [String?] = []
+    var zoomed: [Bool] = []
     var landedIDs: [String] = []
     var issued: Set<String>?
     var carriedVelocities: [Point] = []
     var begunVelocities: [Point?] = []
     func carry(velocity: Point) { carriedVelocities.append(velocity) }
-    func begin(moves: [String: (from: Rect, to: Rect)], still: [String: Rect], focused: String?, lifted: String?) -> Int? {
+    func begin(moves: [String: (from: Rect, to: Rect)], still: [String: Rect], focused: String?, lifted: String?, zoomed: Bool) -> Int? {
         begunVelocities.append(carriedVelocities.last)
         begun.append((moves, still))
         self.focused.append(focused)
         self.lifted.append(lifted)
+        self.zoomed.append(zoomed)
         return accept ? begun.count : nil
     }
     func landed(_ id: String, token: Int) { landedIDs.append(id) }
@@ -612,6 +614,29 @@ final class CountingWindows: WindowSystem {
         clock.advance(by: 1)
         w.writes = [:]
         return (e, w, p, clock)
+    }
+
+    @Test func focusFromOffStripAndTilingAFloatZoomIn() {
+        let (e, w, p, clock) = make()
+        w.focusedWindow = "float"; e.windowAdded("float", floating: true)
+        e.windowFocused("a", zoom: true)
+        #expect(p.zoomed.last == true)
+        #expect(p.lifted.last == .some(nil))
+        clock.advance(by: 1)
+        e.windowFocused("c")
+        #expect(p.zoomed.last == false)
+        clock.advance(by: 1)
+        let count = p.begun.count
+        e.windowFocused("c", zoom: true)
+        #expect(p.begun.count == count)
+        e.windowFocused("a")
+        #expect(p.zoomed.last == false)
+        clock.advance(by: 1)
+        w.focusedWindow = "float"
+        e.toggleFloat()
+        #expect(p.zoomed.last == true)
+        #expect(p.lifted.last == .some(nil))
+        #expect(p.begun.last?.moves["float"] != nil)
     }
 
     @Test func aMovedWindowIsLifted() {

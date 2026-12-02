@@ -10,6 +10,7 @@ import WindowKit
 final class PictureMotion: StripPresenter {
     /// Real windows are written 0.034 s after the pictures go up, so the pictures cover them first.
     let writeDelay = 0.034
+    static let zoomScale: CGFloat = 0.9
     /// Gives up waiting 0.95 s after the motion settled, or 1.4 s after it began.
     var settleTimeout = 0.95
     var startTimeout = 1.4
@@ -148,7 +149,7 @@ final class PictureMotion: StripPresenter {
         carriedVelocity = velocity
     }
 
-    func begin(moves: [String: (from: Rect, to: Rect)], still: [String: Rect], focused: String?, lifted: String?) -> Int? {
+    func begin(moves: [String: (from: Rect, to: Rect)], still: [String: Rect], focused: String?, lifted: String?, zoomed: Bool) -> Int? {
         let velocity = carriedVelocity.map { v in
             let origin = local(Rect(x: 0, y: 0, width: 0, height: 0))
             let end = local(Rect(x: v.x, y: v.y, width: 0, height: 0))
@@ -198,7 +199,11 @@ final class PictureMotion: StripPresenter {
         for id in shown {
             let layer = layers[id] ?? makeLayer(id)
             layer.removeAllAnimations()
-            layer.frame = start[id] ?? local(still[id]!)
+            if zoomed, !isFloating(id) {
+                layer.frame = local(moves[id]?.to ?? still[id]!)
+            } else {
+                layer.frame = start[id] ?? local(still[id]!)
+            }
             // The lifted picture travels over the others.
             layer.zPosition = id == lifted ? 1 : (isFloating(id) && id != focused ? -1 : 0)
             // The picture shows at its own size and is clipped, never stretched. A window that
@@ -216,7 +221,7 @@ final class PictureMotion: StripPresenter {
             else { from = outset(start[focused] ?? local(end)) }
             styleRing()
             ring.removeAllAnimations()
-            ring.frame = from
+            ring.frame = zoomed ? outset(local(end)) : from
             if focused != lifted, let ringTo {
                 ring.position = NSPoint(x: ringTo.midX, y: ringTo.midY)
             }
@@ -228,7 +233,7 @@ final class PictureMotion: StripPresenter {
             ring.removeAllAnimations()
             ring.isHidden = true
         }
-        ring.opacity = ringOpacity
+        ring.opacity = zoomed ? 0 : ringOpacity
         CATransaction.commit()
         // The first frame on screen must already show the pictures, never an empty panel.
         CATransaction.flush()
@@ -253,8 +258,23 @@ final class PictureMotion: StripPresenter {
         let motion = token
         CATransaction.begin()
         var longest: CFTimeInterval = 0
-        for (id, m) in glides {
+        for id in shown {
             guard let layer = layers[id] else { continue }
+            if zoomed, !isFloating(id) {
+                let grow = spring("transform.scale", NSNumber(value: Double(Self.zoomScale)), NSNumber(value: 1))
+                let fade = CABasicAnimation(keyPath: "opacity")
+                fade.fromValue = 0
+                fade.toValue = 1
+                fade.duration = grow.duration * 0.6
+                fade.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+                let group = CAAnimationGroup()
+                group.animations = [grow, fade]
+                group.duration = grow.duration
+                longest = max(longest, group.duration)
+                layer.add(group, forKey: "move")
+                continue
+            }
+            guard let m = glides[id] else { continue }
             let from = layer.frame
             let to = local(m.to)
             layer.frame = to
@@ -281,11 +301,11 @@ final class PictureMotion: StripPresenter {
         if let ringTo {
             let from = ring.frame
             ring.frame = ringTo
-            if focused != nil, focused == lifted {
+            if !zoomed, focused != nil, focused == lifted {
                 let group = lift(from: from, to: ringTo)
                 longest = max(longest, group.duration)
                 ring.add(group, forKey: "move")
-            } else if from.size != ringTo.size {
+            } else if !zoomed, from.size != ringTo.size {
                 let size = spring("bounds.size", NSValue(size: from.size), NSValue(size: ringTo.size))
                 longest = max(longest, size.duration)
                 ring.add(size, forKey: "move")
@@ -295,8 +315,8 @@ final class PictureMotion: StripPresenter {
         }
         CATransaction.setDisableActions(true)
         ring.opacity = ringTo == nil ? 0 : 1
-        if !ring.isHidden, ringOpacity != ring.opacity {
-            let opacity = spring("opacity", NSNumber(value: ringOpacity), NSNumber(value: ring.opacity))
+        if !ring.isHidden, zoomed || ringOpacity != ring.opacity {
+            let opacity = spring("opacity", NSNumber(value: zoomed ? 0 : ringOpacity), NSNumber(value: ring.opacity))
             longest = max(longest, opacity.duration)
             ring.add(opacity, forKey: "opacity")
         }

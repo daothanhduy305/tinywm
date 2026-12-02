@@ -374,12 +374,12 @@ public final class StripDisplays {
         e.windowReplaced(old, by: new)
     }
 
-    public func windowFocused(_ id: String) {
+    public func windowFocused(_ id: String, zoom: Bool = false) {
         guard let e = engine(holding: id) else { return Log.note("focus", "\(Log.name(id)) focused; not on any strip") }
         Log.note("focus", "\(Log.name(id)) focused on \(e.label)")
         chosen = nil
         lastActive = self.id(of: e)
-        e.windowFocused(id)
+        e.windowFocused(id, zoom: zoom)
     }
 
     /// The user clicked an empty desktop on this display: it becomes the active display, and

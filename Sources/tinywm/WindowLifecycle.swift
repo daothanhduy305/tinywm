@@ -385,7 +385,16 @@ final class WindowLifecycle {
         tracker.focusListeners.append { [unowned self] _ in focusMoved() }
     }
 
+    private func offStrip(_ id: String?) -> Bool {
+        guard let id else { return false }
+        if let engine = displays.engine(holding: id) {
+            return engine.workspaces.strips.contains { $0.floating.contains(id) }
+        }
+        return windows.isFullScreen(id)
+    }
+
     private func activated(_ app: NSRunningApplication) {
+        let from = windows.knownFocus
         Log.note("focus", "app activated: \(app.localizedName ?? "?") pid \(app.processIdentifier)")
         windows.noteActivated()
         let activation = windows.activations
@@ -414,7 +423,7 @@ final class WindowLifecycle {
         windows.readFocused(of: app.processIdentifier) { [weak self] read in
             guard let self, read.isCurrent, windows.activations == activation, let id = read.id,
                   !refocusesAsked(id, pid: app.processIdentifier) else { return }
-            displays.windowFocused(id)
+            displays.windowFocused(id, zoom: offStrip(from) && from != id)
         }
     }
 
@@ -437,6 +446,7 @@ final class WindowLifecycle {
         if pid == getpid(), !AXWindows.isFrontmost(pid) { return }
         guard let id = windows.knownID(for: element) else { return windows.noteFocusMoved() }
         if refocusesAsked(id, pid: pid) { return }
+        let from = windows.knownFocus
         windows.noteFocused(id)
         let closingWindow = closeFocus.closing?.window
         if let engine = displays.engine(holding: id),
@@ -454,7 +464,7 @@ final class WindowLifecycle {
             Log.note("focus", "\(Log.name(id)) took focus by itself; no-focus rule handed it back")
             return
         }
-        displays.windowFocused(id)
+        displays.windowFocused(id, zoom: offStrip(from) && from != id)
     }
 
     // MARK: Moves

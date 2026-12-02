@@ -43,6 +43,8 @@ public final class StripEngine {
     private var frameRetried: Set<String> = []
     /// Set by a command that moves the focused window, so its picture lifts while it travels.
     private var liftNext = false
+    /// Set when focus arrives from off the strip, so the strip zooms in at its new place instead of sliding.
+    private var zoomNext = false
     /// Set while a tab takes another tab's place, so the change does not count as motion.
     private var replacing = false
     /// Each window's place on the strip as last laid out, past the screen's edges too.
@@ -366,11 +368,12 @@ public final class StripEngine {
 
     /// Follows focus the user changed by clicking or ⌘-Tab. A window on another workspace
     /// brings that workspace into view, as niri does.
-    public func windowFocused(_ id: String) {
+    public func windowFocused(_ id: String, zoom: Bool = false) {
         guard let w = workspaces.workspace(of: id) else { return }
         // Overview reports focus before the window system has focused the selection.
         focusing = id
-        defer { focusing = nil }
+        zoomNext = zoom
+        defer { focusing = nil; zoomNext = false }
         if w != workspaces.active {
             changeWorkspaces(raise: false) {
                 $0.switchTo(w)
@@ -734,6 +737,7 @@ public final class StripEngine {
     public func toggleFloat() {
         guard let view = windows.focusedWindow else { return }
         let id = newColumnID()
+        zoomNext = strip.floating.contains(view)
         change { $0.toggleFloat(view, width: settings.defaultWidth, columnID: id) }
     }
 
@@ -819,6 +823,7 @@ public final class StripEngine {
     /// Writes frames that changed since the last write. Windows on other workspaces wait
     /// just past the screen's bottom-right corner, since macOS cannot hide single windows.
     public func apply() {
+        defer { zoomNext = false }
         // A fit lasts only while its column asks the width it was made for, so a window
         // that refused one share is asked afresh when its column comes back to it.
         let share = StripMetrics(viewport: viewport, gap: settings.gap)
@@ -906,6 +911,9 @@ public final class StripEngine {
                 moves[id] = (from, to, to.isApproximately(target) ? nil : target)
             }
         }
+        if zoomNext, let id = strip.focusedWindow, let to = direct.removeValue(forKey: id) {
+            moves[id] = (windows.frameOf(id) ?? to, to, nil)
+        }
         // A moved window lifts even when it keeps its frame, as a full-width one does.
         var lifted: String?
         // A window from another display is new here, but flies in from where it was.
@@ -963,7 +971,7 @@ public final class StripEngine {
         let finals = moves.filter { $0.key != departing?.id }.mapValues { $0.then ?? $0.to }
         if !moves.isEmpty, let presenter,
            let token = presenter.begin(moves: moves.mapValues { (from: $0.from, to: $0.to) }, still: still,
-                                       focused: presentationFocus, lifted: lifted) {
+                                       focused: presentationFocus, lifted: zoomNext ? nil : lifted, zoomed: zoomNext) {
             let write: @MainActor () -> Void = { [weak self, weak presenter] in
                 guard let self else { return }
                 // A window given another frame since, or taken off this strip, has a newer write coming

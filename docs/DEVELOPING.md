@@ -390,6 +390,9 @@ A window moved by a command (move, stack, pop out, to another workspace or displ
 pictures to its new place while they slide too, then grows back. A full-width one that keeps its place shrinks and
 grows where it is while its neighbour passes behind it.
 
+When focus comes from a floating or fullscreen window, or Meta + T tiles a float, the strip does not slide.
+Its pictures start a little smaller at their new places and grow in.
+
 macOS cannot hide a single window, so columns off the screen wait just past its edge with a
 thin sliver showing. When a column partly on screen would spill onto a display beside it,
 its window hides past the edge too. A card stands in for its part on screen.
