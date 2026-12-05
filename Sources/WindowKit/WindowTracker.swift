@@ -169,11 +169,18 @@ public final class WindowTracker {
         }
     }
 
-    /// Removes hidden windows their app no longer lists, unless they were shown again meanwhile.
+    /// Removes hidden windows their app no longer lists, unless they were shown again or are on another Space.
     private func dropClosed(_ refs: [AXRef]) {
         let gone = refs.filter { registered.contains($0) }
-        let states = WindowNumbers.states(gone.compactMap { numbers[$0] })
-        for ref in gone where numbers[ref].flatMap({ states[$0] }) != true {
+        let windowNumbers = gone.compactMap { numbers[$0] }
+        let states = WindowNumbers.states(windowNumbers)
+        let hidden = gone.filter { numbers[$0].flatMap { states[$0] } != true }
+        let onOtherSpace = WindowNumbers.onOtherSpace(hidden.compactMap { numbers[$0] })
+        for ref in hidden {
+            if let number = numbers[ref], onOtherSpace.contains(number) {
+                Log.note("tracker", "window #\(number) on another Space, kept")
+                continue
+            }
             numbers[ref] = nil
             registered.remove(ref)
             missing.remove(ref)
@@ -264,8 +271,14 @@ public final class WindowTracker {
         }
         // Windows on other Spaces are left out of the lists, not gone.
         guard !result.fullScreenShows else { missing = []; return }
+        let unlisted = registered.subtracting(seen)
+        let onOtherSpace = WindowNumbers.onOtherSpace(unlisted.compactMap { numbers[$0] })
         var listed: Set<CGWindowID>?
-        for ref in registered where !seen.contains(ref) {
+        for ref in unlisted {
+            if let number = numbers[ref], onOtherSpace.contains(number) {
+                missing.remove(ref)
+                continue
+            }
             var pid: pid_t = 0
             AXUIElementGetPid(ref.element, &pid)
             guard observers[pid] != nil, answered.contains(pid) else { continue }

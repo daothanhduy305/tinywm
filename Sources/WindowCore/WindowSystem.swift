@@ -9,6 +9,7 @@ public protocol WindowSystem: AnyObject {
     func setFrame(_ id: String, _ rect: Rect, completion: @escaping @MainActor (Rect?) -> Void)
     func focus(_ id: String)
     var focusedWindow: String? { get }
+    func isFullScreen(_ id: String) -> Bool
     /// The focused window as last seen, without asking any app. Code that runs on every key
     /// press or motion reads this, because an app busy redrawing answers late.
     var knownFocus: String? { get }
@@ -20,6 +21,7 @@ public protocol WindowSystem: AnyObject {
 }
 
 public extension WindowSystem {
+    func isFullScreen(_ id: String) -> Bool { false }
     func frameOf(_ id: String) -> Rect? { nil }
     var knownFocus: String? { focusedWindow }
     func readFrame(_ id: String, completion: @escaping @MainActor (Rect?) -> Void) { completion(frameOf(id)) }

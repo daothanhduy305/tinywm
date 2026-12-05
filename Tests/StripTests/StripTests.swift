@@ -174,11 +174,13 @@ private func strip(_ widths: [Double], focus: Int? = 0) -> Strip {
 final class FakeWindows: WindowSystem {
     var frames: [String: Rect] = [:]
     var focusedWindow: String?
+    var fullScreen: Set<String> = []
     func setFrame(_ id: String, _ rect: Rect, completion: @escaping @MainActor (Rect?) -> Void) {
         frames[id] = rect
         completion(rect)
     }
     func focus(_ id: String) { focusedWindow = id }
+    func isFullScreen(_ id: String) -> Bool { fullScreen.contains(id) }
     func frameOf(_ id: String) -> Rect? { frames[id] }
 }
 
@@ -212,6 +214,21 @@ final class FakeWindows: WindowSystem {
         #expect(f.frames["b"]?.width == 500)
         #expect(f.frames["c"] == Rect(x: 500, y: 0, width: 500, height: 600))
         #expect(e.strip.scroll == 500)
+    }
+
+    @Test(arguments: [true, false]) func backgroundWindowChangesPreserveFullscreenFocus(isFullScreen: Bool) {
+        let (e, f) = make()
+        for id in ["a", "b"] { f.focusedWindow = id; e.windowAdded(id) }
+        f.fullScreen = isFullScreen ? ["fs"] : []
+        let expectedFocus = isFullScreen ? "fs" : "b"
+
+        f.focusedWindow = "fs"
+        e.windowAdded("c")
+        #expect(f.focusedWindow == expectedFocus)
+
+        f.focusedWindow = "fs"
+        e.windowRemoved("a")
+        #expect(f.focusedWindow == expectedFocus)
     }
 
     @Test func focusLeftScrollsBackAndFocusesTheWindow() {

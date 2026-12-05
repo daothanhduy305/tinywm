@@ -38,6 +38,30 @@ public enum WindowNumbers {
         return unsafeBitCast(sym, to: CreateWithToken.self)
     }()
 
+    private typealias MainConnectionID = @convention(c) () -> Int32
+    private typealias CopySpacesForWindows = @convention(c) (Int32, Int32, CFArray) -> Unmanaged<CFArray>?
+
+    private static let mainConnectionID: MainConnectionID? = {
+        guard let sym = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGSMainConnectionID") else { return nil }
+        return unsafeBitCast(sym, to: MainConnectionID.self)
+    }()
+
+    private static let copySpacesForWindows: CopySpacesForWindows? = {
+        guard let sym = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGSCopySpacesForWindows") else { return nil }
+        return unsafeBitCast(sym, to: CopySpacesForWindows.self)
+    }()
+
+    public static func onOtherSpace(_ numbers: [CGWindowID]) -> Set<CGWindowID> {
+        guard !numbers.isEmpty, let mainConnectionID, let copySpacesForWindows else { return [] }
+        let connection = mainConnectionID()
+        // Mask 6 asks for Spaces other than the ones shown. The result combines all input windows.
+        return Set(numbers.filter { number in
+            let window = [NSNumber(value: number)] as CFArray
+            guard let spaces = copySpacesForWindows(connection, 6, window)?.takeRetainedValue() else { return false }
+            return CFArrayGetCount(spaces) > 0
+        })
+    }
+
     /// The app's fullscreen windows on Spaces not shown, which its window list leaves out. They are
     /// found by trying the app's element numbers through the SPI `_AXUIElementCreateWithRemoteToken`,
     /// as AltTab does, and keeping the elements whose window number matches. `known` are window

@@ -309,7 +309,9 @@ the rows pan. `vertical`
 up along the bottom as pictures of the same height, and `off` shows them at their real place, above
 the strip. Floats that open or restore mostly off-screen are centred on their display, keeping their size.
 Fullscreen windows sit on the shelf too, after the floating ones; picking one switches to
-its Space. The arrow keys move right into a vertical shelf and left out of it, or down into a
+its Space. While a fullscreen Space is in front, the desktop's windows keep their places.
+A window that opens or closes in the background leaves focus on the fullscreen window.
+The arrow keys move right into a vertical shelf and left out of it, or down into a
 horizontal one. Each picture has its app name and window title under it. Right-click a picture and
 choose Rename…, or press Meta + R, to name the selected window. `bind overview-rename = <key>`
 moves that key; it works only in the overview, so it can share a key with any other action, and

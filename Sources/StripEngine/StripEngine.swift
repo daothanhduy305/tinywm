@@ -188,6 +188,11 @@ public final class StripEngine {
 
     // MARK: Window lifecycle
 
+    private var fullScreenHasFocus: Bool {
+        guard let focused = windows.focusedWindow else { return false }
+        return windows.isFullScreen(focused) && workspaces.workspace(of: focused) == nil
+    }
+
     /// Adds a new window right of the focused column. With `takesFocus`, it becomes the strip's
     /// focused window when it already has system focus or the strip has no focused column, so a
     /// background app opening a window does not steal the screen. `takesFocus` also lets the
@@ -214,7 +219,7 @@ public final class StripEngine {
             return
         }
         let focus = takesFocus && (windows.focusedWindow == id || strip.focusedColumn == nil)
-        change(raise: takesFocus) { $0.insert(id, width: rememberedWidth(id) ?? settings.defaultWidth, columnID: newColumnID(), focus: focus) }
+        change(raise: takesFocus && !fullScreenHasFocus) { $0.insert(id, width: rememberedWidth(id) ?? settings.defaultWidth, columnID: newColumnID(), focus: focus) }
     }
 
     /// Takes a tiled window off the strip, wherever it sits, without moving focus.
@@ -236,7 +241,7 @@ public final class StripEngine {
             dragView?.target = nil
             dragView?.leaving = false
         }
-        changeWorkspaces(raise: refocus) { $0.remove(id) }
+        changeWorkspaces(raise: refocus && !fullScreenHasFocus) { $0.remove(id) }
     }
 
     /// Gives `new` the place of `old`, which leaves, as when an app shows another tab of the same
