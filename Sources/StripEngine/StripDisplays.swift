@@ -466,6 +466,18 @@ public final class StripDisplays {
         neighbour(of: engine, toward: direction)
     }
 
+    /// Displays lying at least partly in `direction`, best first.
+    public func displays(toward direction: Direction, from engine: StripEngine?) -> [String] {
+        let list = ordered
+        let from = engine.flatMap(id(of:)).flatMap { id in list.firstIndex { $0.id == id } } ?? 0
+        return displaysToward(direction, from: from, among: list.map(\.frame)).map { list[$0].id }
+    }
+
+    /// The next (positive) or previous (negative) display, wrapping round at either end.
+    public func display(by delta: Int, from engine: StripEngine?) -> String? {
+        neighbour(of: engine, by: delta)
+    }
+
     /// The start of a display UUID, enough to tell displays apart in the log.
     static func short(_ id: String) -> String { String(id.prefix(8)) }
 

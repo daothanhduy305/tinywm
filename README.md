@@ -100,7 +100,7 @@ Hold **right ⌘** (the "meta" key) and press:
 | T | Float or tile the window · ⇧T sets half width |
 | V | Focus the floating windows, then the strip again |
 | 1 – 9 | Jump to a column |
-| Esc | Overview: type to search, pick a window with the arrows or Tab (Tab wraps round at the end; the arrows cross to the next display at an edge), then Return; Esc clears the search, then closes it |
+| Esc | Overview: type to search, pick a window with the arrows or Tab, then Return. At the end, Tab and ⇧Tab move to the next display with a window or match, wrapping round after the last display. Arrows at an edge reach the nearest display that way with a match, even one only partly that way. Esc clears the search, then closes it. |
 | Q | Close the window |
 
 **Drag with the mouse.** Hold the meta key and drag any window, anywhere inside it. The other

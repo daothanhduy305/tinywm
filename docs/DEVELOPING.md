@@ -282,7 +282,9 @@ The overview opens on every display with windows, each with its focused window h
 waits up to 150 ms for new pictures of the windows on screen, so they don't jump from an old
 picture; pictures that arrive later fade in. In the active display's overview, the arrows and the
 focus keys held with the meta key move the selection, Tab and ⇧Tab step through windows, Return or
-Meta + Esc confirms, and Esc cancels. ⌃↓ also cancels. A search bar at the top of every display holds one shared
+Meta + Esc confirms, and Esc cancels. ⌃↓ also cancels. At either end, Tab and ⇧Tab move to the next
+display with a window or search match, wrapping round after the last display.
+A search bar at the top of every display holds one shared
 query; the bar on the display with the keys is bright and takes typing as soon as the overview
 opens, so plain letters type rather than move. Clicking another display's bar moves the keys there.
 The windows whose app name and title don't contain every typed word fade, and the selection jumps to
@@ -290,8 +292,9 @@ the first match. Tab and the arrows then move among matches only, and the keys c
 display with a match. The bar edits like any text field, with a caret, ⌥⌫, ⌘⌫, ⌥←/→ and paste, while
 the plain arrows still move the selection. Esc clears the search before it cancels. The search
 covers every display, and when the keys' display has no match, the keys move to one that does. At an
-edge, the arrow and focus keys move on to the display lying that way, landing on its window at the
-edge they came in by. The display the keys steer has the bright ring; the others' rings are faint.
+edge, the arrow and focus keys move on to the nearest display that way with a search match, even
+one only partly that way, landing on its window at the edge they came in by.
+The display the keys steer has the bright ring; the others' rings are faint.
 When the active display has no windows, the next display's overview takes the keys. Pointing at a
 window on any display highlights it, and a click focuses it and makes its display the active one.
 Drag a tiled window picture to move it to a column or workspace on any display. The other pictures

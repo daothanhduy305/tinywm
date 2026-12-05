@@ -18,6 +18,8 @@ final class Overview {
     var chose: (String?) -> Void = { _ in }
     /// An arrow key found no window that way on this display.
     var atEdge: (Direction) -> Void = { _ in }
+    /// Tab reached the end of this display's reading order.
+    var atEnd: (Int) -> Bool = { _ in false }
     /// The search bar's text changed. The owner keeps the query.
     var typed: (String) -> Void = { _ in }
     /// Esc was pressed with a query typed.
@@ -402,8 +404,14 @@ final class Overview {
         case .right: next = move(layout, selected, .right)
         case .up: next = move(layout, selected, .up)
         case .down: next = move(layout, selected, .down)
-        case .next: next = overviewStep(layout, from: selected, by: 1, matching: matching)
-        case .previous: next = overviewStep(layout, from: selected, by: -1, matching: matching)
+        case .next, .previous:
+            let delta = key == .next ? 1 : -1
+            if let step = overviewStep(layout, from: selected, by: delta, matching: matching, wrapping: false) {
+                next = step
+            } else {
+                if atEnd(delta) { return }
+                next = overviewStep(layout, from: selected, by: delta, matching: matching)
+            }
         case .confirm:
             if matching?.contains(selected) ?? true { chose(selected) }
             else { Log.note("overview", "confirm does nothing: selection does not match") }
@@ -425,8 +433,8 @@ final class Overview {
     }
 
     /// Makes this overview the one the keys steer. Arriving moving `d`, the selection jumps to
-    /// the window at the edge the keys came in by.
-    func takeKeys(entering d: Direction? = nil) {
+    /// the window at the edge the keys came in by. Stepping selects the first or last match.
+    func takeKeys(entering d: Direction? = nil, stepping delta: Int? = nil) {
         panel.makeKey()
         ring.opacity = 1
         searchBar.opacity = 1
@@ -437,7 +445,13 @@ final class Overview {
             // the keys move to a display that matches the search.
             searchField.currentEditor()?.selectedRange = NSRange(location: (searchField.stringValue as NSString).length, length: 0)
         }
-        if let d, phase == .open, let layout, let selected, let next = overviewEntry(layout, from: selected, d, matching: matching) {
+        if let delta, phase == .open, let layout {
+            let candidates = layout.windows.filter { matching?.contains($0.id) ?? true }
+            if let next = delta > 0 ? candidates.first : candidates.last {
+                select(next.id)
+                home = next.id
+            }
+        } else if let d, phase == .open, let layout, let selected, let next = overviewEntry(layout, from: selected, d, matching: matching) {
             select(next)
             home = next
         }
@@ -1004,6 +1018,7 @@ final class Overviews {
         }
         o.chose = { [unowned self, unowned o] window in chose(window, on: o) }
         o.atEdge = { [unowned self, unowned o] d in cross(d, from: o) }
+        o.atEnd = { [unowned self, unowned o] in step($0, from: o) }
         o.typed = { [unowned self] text in
             query = text
             search()
@@ -1200,14 +1215,34 @@ final class Overviews {
         for o in byDisplay.values where o.isShowing { o.relayout(animated: true) }
     }
 
-    /// At an edge, the keys move on to the display lying that way, if its overview is showing.
+    /// At the end, the keys move to the next display with a window matching the search.
+    private func step(_ delta: Int, from o: Overview) -> Bool {
+        guard o === active, let displays else { return false }
+        var engine = o.engine
+        for _ in 0..<max(0, displays.engines.count - 1) {
+            guard let id = displays.display(by: delta, from: engine) else { return false }
+            engine = displays.engines[id]
+            guard let target = byDisplay[id], target !== o, target.isShowing, target.hasMatches else { continue }
+            Log.note("overview", "keys move by \(delta) to \(id.prefix(8))")
+            o.releaseKeys()
+            active = target
+            target.takeKeys(stepping: delta)
+            return true
+        }
+        return false
+    }
+
+    /// At an edge, the keys move that way, skipping displays without a match.
     private func cross(_ d: Direction, from o: Overview) {
-        guard o === active, let id = displays?.display(toward: d, from: o.engine),
-              let target = byDisplay[id], target.isShowing, target.hasMatches else { return }
-        Log.note("overview", "keys move \(d) to \(id.prefix(8))")
-        o.releaseKeys()
-        active = target
-        target.takeKeys(entering: d)
+        guard o === active, let displays, let engine = o.engine else { return }
+        for id in displays.displays(toward: d, from: engine) {
+            guard let target = byDisplay[id], target.isShowing, target.hasMatches else { continue }
+            Log.note("overview", "keys move \(d) to \(id.prefix(8))")
+            o.releaseKeys()
+            active = target
+            target.takeKeys(entering: d)
+            return
+        }
     }
 
     /// Filters every display. When the keys' display has no match, they move to one that does.

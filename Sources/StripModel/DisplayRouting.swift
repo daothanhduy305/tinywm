@@ -59,3 +59,33 @@ public func displayToward(_ direction: Direction, from index: Int, among display
     }
     return best?.index
 }
+
+/// Displays whose centres lie that way, mainly that way first, then shared edge and distance.
+public func displaysToward(_ direction: Direction, from index: Int, among displays: [Rect]) -> [Int] {
+    guard displays.indices.contains(index) else { return [] }
+    let from = displays[index]
+    let c = from.center
+    var candidates: [(index: Int, mainly: Bool, overlap: Double, distance: Double)] = []
+    for (i, r) in displays.enumerated() where i != index {
+        let dx = r.center.x - c.x, dy = r.center.y - c.y
+        let lies: Bool
+        let mainly: Bool
+        switch direction {
+        case .left: lies = dx < 0; mainly = abs(dx) >= abs(dy)
+        case .right: lies = dx > 0; mainly = abs(dx) >= abs(dy)
+        case .up: lies = dy < 0; mainly = abs(dy) > abs(dx)
+        case .down: lies = dy > 0; mainly = abs(dy) > abs(dx)
+        }
+        guard lies else { continue }
+        let overlap = direction == .left || direction == .right
+            ? max(0, min(from.maxY, r.maxY) - max(from.y, r.y))
+            : max(0, min(from.maxX, r.maxX) - max(from.x, r.x))
+        candidates.append((i, mainly, overlap, (dx * dx + dy * dy).squareRoot()))
+    }
+    return candidates.sorted {
+        if $0.mainly != $1.mainly { return $0.mainly }
+        if $0.overlap != $1.overlap { return $0.overlap > $1.overlap }
+        if $0.distance != $1.distance { return $0.distance < $1.distance }
+        return $0.index < $1.index
+    }.map(\.index)
+}

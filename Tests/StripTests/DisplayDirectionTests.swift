@@ -29,6 +29,32 @@ import WindowCore
     @Test func aSingleDisplayHasNoNeighbours() {
         for d in [Direction.left, .right, .up, .down] { #expect(displayToward(d, from: 0, among: [laptop]) == nil) }
     }
+
+    @Test func partlyThatWayDisplaysRemainReachable() {
+        let displays = [
+            Rect(x: 0, y: 0, width: 2560, height: 1440),
+            Rect(x: 2560, y: 0, width: 2560, height: 1440),
+            Rect(x: 0, y: 1440, width: 1728, height: 1117),
+        ]
+        #expect(displaysToward(.left, from: 1, among: displays) == [0, 2])
+        #expect(displaysToward(.down, from: 1, among: displays) == [2])
+        #expect(displaysToward(.right, from: 2, among: displays) == [1, 0])
+        #expect(displaysToward(.up, from: 2, among: displays) == [0, 1])
+    }
+
+    @Test func mainlyThatWayStillComesFirst() {
+        for index in all.indices {
+            for d in [Direction.left, .right, .up, .down] {
+                if let next = displayToward(d, from: index, among: all) {
+                    #expect(displaysToward(d, from: index, among: all).first == next)
+                }
+            }
+        }
+        let high = Rect(x: 1512, y: -900, width: 1920, height: 1000)
+        let low = Rect(x: 1512, y: 100, width: 1920, height: 1080)
+        let displays = [laptop, high, low]
+        #expect(displaysToward(.right, from: 0, among: displays).first == displayToward(.right, from: 0, among: displays))
+    }
 }
 
 @Suite struct DisplayConfigTests {

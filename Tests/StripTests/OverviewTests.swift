@@ -206,6 +206,15 @@ private func sample(active: Int = 1) -> Workspaces {
         #expect(overviewStep(layout, from: "d", by: 1, matching: []) == nil)
     }
 
+    @Test func stepWithoutWrappingStopsAtEitherEnd() {
+        #expect(overviewStep(layout, from: "d", by: 1, wrapping: false) == nil)
+        #expect(overviewStep(layout, from: "a", by: -1, wrapping: false) == nil)
+        #expect(overviewStep(layout, from: "d", by: 1, matching: ["d"], wrapping: false) == nil)
+        #expect(overviewStep(layout, from: "d", by: -1, matching: ["d"], wrapping: false) == nil)
+        #expect(overviewStep(layout, from: "a", by: 1, matching: ["a", "d"], wrapping: false) == "d")
+        #expect(overviewStep(layout, from: "d", by: -1, matching: ["a", "d"], wrapping: false) == "a")
+    }
+
     @Test func hitTestFindsTheWindowUnderThePoint() {
         let d = layout.window("d")!
         #expect(layout.window(at: d.rect.center)?.id == "d")

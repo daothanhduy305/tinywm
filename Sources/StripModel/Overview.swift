@@ -350,10 +350,11 @@ public func overviewEntry(_ layout: OverviewLayout, from id: String, _ d: Direct
 /// The window after (positive) or before (negative) `id` in reading order: rows top to bottom,
 /// columns left to right, stacks top to bottom, wrapping round at either end.
 /// With `matching`, only those windows count.
-public func overviewStep(_ layout: OverviewLayout, from id: String, by delta: Int, matching: Set<String>? = nil) -> String? {
+/// With `wrapping` off, stepping past either end returns nil.
+public func overviewStep(_ layout: OverviewLayout, from id: String, by delta: Int, matching: Set<String>? = nil, wrapping: Bool = true) -> String? {
     let all = layout.windows.map(\.id).filter { $0 == id || matching?.contains($0) ?? true }
-    // Past either end, wrap round to the other.
     guard let i = all.firstIndex(of: id), all.count > 1 else { return nil }
+    if !wrapping { return all.indices.contains(i + delta) ? all[i + delta] : nil }
     return all[((i + delta) % all.count + all.count) % all.count]
 }
 
