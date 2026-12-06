@@ -40,6 +40,7 @@ public enum WindowNumbers {
 
     private typealias MainConnectionID = @convention(c) () -> Int32
     private typealias CopySpacesForWindows = @convention(c) (Int32, Int32, CFArray) -> Unmanaged<CFArray>?
+    private typealias SpaceGetType = @convention(c) (Int32, UInt64) -> Int32
 
     private static let mainConnectionID: MainConnectionID? = {
         guard let sym = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGSMainConnectionID") else { return nil }
@@ -51,14 +52,35 @@ public enum WindowNumbers {
         return unsafeBitCast(sym, to: CopySpacesForWindows.self)
     }()
 
+    private static let spaceGetType: SpaceGetType? = {
+        guard let sym = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGSSpaceGetType") else { return nil }
+        return unsafeBitCast(sym, to: SpaceGetType.self)
+    }()
+
     public static func onOtherSpace(_ numbers: [CGWindowID]) -> Set<CGWindowID> {
         guard !numbers.isEmpty, let mainConnectionID, let copySpacesForWindows else { return [] }
         let connection = mainConnectionID()
-        // Mask 6 asks for Spaces other than the ones shown. The result combines all input windows.
+        // Mask 6 asks for Spaces other than the ones shown.
         return Set(numbers.filter { number in
             let window = [NSNumber(value: number)] as CFArray
             guard let spaces = copySpacesForWindows(connection, 6, window)?.takeRetainedValue() else { return false }
             return CFArrayGetCount(spaces) > 0
+        })
+    }
+
+    /// Window numbers that live on a fullscreen Space.
+    public static func onFullScreenSpace(_ numbers: [CGWindowID]) -> Set<CGWindowID> {
+        guard !numbers.isEmpty, let mainConnectionID, let copySpacesForWindows, let spaceGetType else {
+            return Set(numbers)
+        }
+        let connection = mainConnectionID()
+        // Mask 7 asks for all Spaces.
+        return Set(numbers.filter { number in
+            let window = [NSNumber(value: number)] as CFArray
+            guard let spaces = copySpacesForWindows(connection, 7, window)?.takeRetainedValue() as? [NSNumber] else {
+                return false
+            }
+            return spaces.contains { spaceGetType(connection, $0.uint64Value) == 4 }
         })
     }
 
@@ -69,14 +91,15 @@ public enum WindowNumbers {
     public static func fullScreenElsewhere(pid: pid_t, known: Set<CGWindowID>) -> [AXUIElement] {
         let displays = AX.displayBounds()
         let list = CGWindowListCopyWindowInfo([.optionAll, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
-        var wanted = Set(list.compactMap { info -> CGWindowID? in
+        let candidates = list.compactMap { info -> CGWindowID? in
             guard (info[kCGWindowOwnerPID as String] as? Int32) == pid, (info[kCGWindowLayer as String] as? Int) == 0,
                   info[kCGWindowIsOnscreen as String] as? Bool != true,
                   let id = info[kCGWindowNumber as String] as? CGWindowID, !known.contains(id),
                   let b = info[kCGWindowBounds as String] as? [String: Double] else { return nil }
             let r = Rect(x: b["X"] ?? 0, y: b["Y"] ?? 0, width: b["Width"] ?? 0, height: b["Height"] ?? 0)
             return displays.contains { r.isApproximately($0, tolerance: 1) } ? id : nil
-        })
+        }
+        var wanted = onFullScreenSpace(candidates)
         guard !wanted.isEmpty, let createWithToken else { return [] }
         // The token is the process ID, four zero bytes, "coco", then the element number.
         var token = Data(count: 20)

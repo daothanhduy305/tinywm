@@ -251,7 +251,8 @@ final class WindowLifecycle {
                 Log.note("tracker", "window gone \(Log.name(id)) while locked, window number \(windows.number(of: id).map(String.init) ?? "?"); held until the unlock")
                 return
             }
-            if windows.isFullScreen(id), let number = windows.number(of: id), WindowNumbers.states([number])[number] != nil {
+            if windows.isFullScreen(id), let number = windows.number(of: id), WindowNumbers.states([number])[number] != nil,
+               WindowNumbers.onFullScreenSpace([number]).contains(number) {
                 if fullScreenAway.insert(id).inserted { Log.note("tracker", "\(Log.name(id)) is fullscreen on another Space; kept") }
                 return
             }
@@ -335,13 +336,14 @@ final class WindowLifecycle {
         windows.forget(id)
     }
 
-    /// Fullscreen windows off every strip and their frames. Those that no longer exist are forgotten.
+    /// Fullscreen windows off every strip and their frames. Hidden windows must still be on a fullscreen Space.
     func fullScreenWindows() -> [String: Rect] {
         let ids = windows.allIDs.filter { windows.isFullScreen($0) && displays.engine(holding: $0) == nil }
         let states = WindowNumbers.states(ids.compactMap { windows.number(of: $0) })
+        let onFullScreenSpace = WindowNumbers.onFullScreenSpace(states.compactMap { $0.value ? nil : $0.key })
         var out: [String: Rect] = [:]
         for id in ids {
-            guard let number = windows.number(of: id), states[number] != nil else {
+            guard let number = windows.number(of: id), states[number] == true || onFullScreenSpace.contains(number) else {
                 Log.note("tracker", "fullscreen \(Log.name(id)) is gone")
                 forget(id)
                 continue
