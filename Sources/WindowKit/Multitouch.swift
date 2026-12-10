@@ -73,6 +73,17 @@ public final class Multitouch {
         return !devices.isEmpty
     }
 
+    /// Drops the devices and lists them again. Waking from sleep replaces the trackpad devices,
+    /// and the old ones never send another frame.
+    @discardableResult
+    public func restart() -> Bool {
+        for device in devices { stop?(device) }
+        devices = []
+        Self.pending.withLock { $0 = [] }
+        Self.setTouching(0)
+        return start()
+    }
+
     fileprivate func drain() {
         let frames = Self.pending.withLock { f in defer { f = [] }; return f }
         for (touches, t) in frames { onFrame(touches, t) }

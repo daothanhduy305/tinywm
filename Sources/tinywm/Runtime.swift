@@ -505,6 +505,17 @@ final class Runtime {
         }
         touches.start()
         scrollTap.start()
+        NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            // The trackpads come back a moment after the wake notice.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    Log.note("swipe", "trackpads listed again after wake: \(self.touches.restart())")
+                }
+            }
+        }
     }
 
     private func handle(_ event: SwipeRecognizer.Event) {
