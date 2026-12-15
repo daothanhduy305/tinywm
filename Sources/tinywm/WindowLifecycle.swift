@@ -603,6 +603,8 @@ final class WindowLifecycle {
     private var screenLocked = false
     private var heldWhileLocked: Set<String> = []
     private var lockRelease: DispatchWorkItem?
+    /// Bumped on every lock, unlock and restarted wait, so a sweep asked for by an earlier wait is ignored.
+    private var lockGeneration = 0
     /// Time after the unlock for apps to hand back their windows' new elements.
     private let lockReturnWait = 5.0
     /// Each window's app and title as the lock began. An app that quits blanks its titles first.
@@ -631,6 +633,7 @@ final class WindowLifecycle {
     private func setScreenLocked(_ locked: Bool) {
         guard locked != screenLocked else { return }
         screenLocked = locked
+        lockGeneration += 1
         lockRelease?.cancel()
         lockRelease = nil
         guard !locked else {
@@ -645,8 +648,17 @@ final class WindowLifecycle {
 
     private func scheduleLockRelease() {
         lockRelease?.cancel()
+        lockGeneration += 1
+        let generation = lockGeneration
+        // Windows come back as the tracker's sweep finds them, and after a wake a sweep can take
+        // longer than the wait. Only a window missing from a sweep begun after the wait is gone.
         let work = DispatchWorkItem { [weak self] in
-            MainActor.assumeIsolated { self?.releaseLockHold() }
+            MainActor.assumeIsolated {
+                self?.tracker.afterFreshSweep { [weak self] in
+                    guard let self, generation == lockGeneration else { return }
+                    releaseLockHold()
+                }
+            }
         }
         lockRelease = work
         DispatchQueue.main.asyncAfter(deadline: .now() + lockReturnWait, execute: work)

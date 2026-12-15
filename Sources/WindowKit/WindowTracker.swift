@@ -201,6 +201,8 @@ public final class WindowTracker {
     private func sweep() {
         guard !paused, !sweeping else { return }
         sweeping = true
+        let waiters = sweepWaiters
+        sweepWaiters = []
         let pids = Array(observers.keys)
         sweepQueue.async { [weak self] in
             // An app started through a wrapper script, such as a bundle whose executable is a shell
@@ -225,9 +227,17 @@ public final class WindowTracker {
             }
             let result = SweepResult(unwatched: unwatched, resolved: resolved, lists: lists,
                                      fullScreenShows: AX.fullScreenWindowShows())
-            DispatchQueue.main.async { MainActor.assumeIsolated { self?.finishSweep(result) } }
+            DispatchQueue.main.async { MainActor.assumeIsolated { self?.finishSweep(result, waiters: waiters) } }
         }
     }
+
+    /// Calls `done` once a sweep that starts after this call has finished and the windows it
+    /// found were admitted. After a wake apps answer slowly, so one sweep can take seconds.
+    public func afterFreshSweep(_ done: @escaping @MainActor () -> Void) {
+        sweepWaiters.append(done)
+        sweep()
+    }
+    private var sweepWaiters: [@MainActor () -> Void] = []
 
     /// The running processes behind apps listed with process ID -1: those whose executable is
     /// the app's, and which macOS maps back to the same app. macOS hands back the listed app,
@@ -252,16 +262,27 @@ public final class WindowTracker {
         return found
     }
 
-    private func finishSweep(_ result: SweepResult) {
+    private func finishSweep(_ result: SweepResult, waiters: [@MainActor () -> Void]) {
         sweeping = false
         for app in result.unwatched where observers[app.processIdentifier] == nil { watch(app) }
         for (pid, app) in result.resolved where observers[pid] == nil { watch(app, pid: pid, resolved: true) }
         var seen: Set<AXRef> = []
+        var admitted: Set<pid_t> = []
         for (pid, listed) in result.lists where observers[pid] != nil {
             for ref in listed {
                 seen.insert(ref)
-                if !registered.contains(ref) { admit(ref.element, pid: pid) }
+                if !registered.contains(ref) { admit(ref.element, pid: pid); admitted.insert(pid) }
             }
+        }
+        // Each admit looks at its window on the app's queue, then accepts it on main; a block
+        // behind it on both queues runs once that window is reported.
+        if !waiters.isEmpty {
+            let group = DispatchGroup()
+            for pid in admitted {
+                group.enter()
+                queue(for: pid).async { DispatchQueue.main.async { group.leave() } }
+            }
+            group.notify(queue: .main) { MainActor.assumeIsolated { for done in waiters { done() } } }
         }
         let answered = Set(result.lists.map(\.0))
         rejected = rejected.filter { ref in

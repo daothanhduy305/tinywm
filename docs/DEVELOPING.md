@@ -482,6 +482,8 @@ The matching and rebuilding live in `StripModel/LayoutRestore.swift` and are cov
 `PersistenceTests`.
 
 While the screen is locked, windows that go keep their slots until a few seconds after the unlock.
+The hold then ends only after a fresh sweep of every app. After a wake apps answer slowly, and
+windows come back as the sweep finds them, which can take longer than the wait.
 An app that quits during the lock, as one updating itself does, keeps its windows' slots too. Its
 new windows wait, and when the hold ends they take those slots, matched by app and title as a
 restore matches them. Each window's app and title are noted as the lock begins, since a quitting
