@@ -291,8 +291,9 @@ display with a window or search match, wrapping round after the last display.
 A search bar at the top of every display holds one shared
 query; the bar on the display with the keys is bright and takes typing as soon as the overview
 opens, so plain letters type rather than move. Clicking another display's bar moves the keys there.
-The windows whose app name and title don't contain every typed word fade, and the selection jumps to
-the first match. Tab and the arrows then move among matches only, and the keys cross only to a
+Search checks the app name and window title. For named windows, it checks only the custom name.
+Windows that miss any typed word fade. The selection jumps to the first match.
+Tab and the arrows then move among matches only, and the keys cross only to a
 display with a match. The bar edits like any text field, with a caret, ⌥⌫, ⌘⌫, ⌥←/→ and paste, while
 the plain arrows still move the selection. Esc clears the search before it cancels. The search
 covers every display, and when the keys' display has no match, the keys move to one that does. At an
@@ -319,9 +320,10 @@ The arrow keys move right into a vertical shelf and left out of it, or down into
 horizontal one. Each picture has its app name and window title under it. Right-click a picture and
 choose Rename…, or press Meta + R, to name the selected window. `bind overview-rename = <key>`
 moves that key; it works only in the overview, so it can share a key with any other action, and
-`unbind overview-rename` leaves only the menu. Return saves, Esc cancels, and an empty name brings the title back. The
-label then reads `Name (App)`, the minimap shows the name, and the search matches the name, the app
-and the title. Picking a window does not show the minimap. With `overview-as-mission-control = on`
+`unbind overview-rename` leaves only the menu. Return saves. Esc cancels.
+The label reads `Name (App)`. The minimap shows the name. Search matches only the custom name.
+Clearing the name restores the title and lets you search by app and title again.
+Picking a window does not show the minimap. With `overview-as-mission-control = on`
 and `overview-switch-on-release = on` (the default), ⌘Tab opens with the previously focused window
 selected. Its display takes the keys.
 Hold ⌘ and press Tab or ⇧Tab to cycle. Release ⌘ to confirm, or press Esc to cancel.

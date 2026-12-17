@@ -71,7 +71,7 @@ final class Overview {
     fileprivate var holders: [String: CALayer] = [:]
     /// Each window's "App — Title" line, under its picture.
     fileprivate var labels: [String: CATextLayer] = [:]
-    /// The text of each label, which the search matches.
+    /// Search text is the label or just the custom name for a named window.
     fileprivate var titles: [String: String] = [:]
     private let searchBar = CALayer()
     private let searchField = SearchField()
@@ -503,8 +503,12 @@ final class Overview {
         renaming = nil
         renameField.isHidden = true
         panel.makeFirstResponder(searchField)
-        guard let text, let label = labels[id] else { return }
+        guard let text else { return }
         renamed(id, text.isEmpty ? nil : text)
+    }
+
+    fileprivate func relabel(_ id: String) {
+        guard let label = labels[id] else { return }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         label.string = labelText(id)
@@ -791,14 +795,14 @@ final class Overview {
     }
 
     /// "App — Title", "Name (App)" for a named window, or just the app when there is neither.
-    /// Also sets the text the search matches, which keeps a named window's title.
+    /// Also sets the search text. Named windows match only their custom name.
     private func labelText(_ id: String) -> String {
         let app = windows.pid(of: id).flatMap { NSRunningApplication(processIdentifier: $0)?.localizedName }
         let title = windows.cachedTitle(of: id).flatMap { $0.isEmpty ? nil : $0 }
         let given = name(id)
         let text = given.map { g in app.map { "\(g) (\($0))" } ?? g }
             ?? [app, title].compactMap { $0 }.joined(separator: " — ")
-        titles[id] = given == nil ? text : [text, title].compactMap { $0 }.joined(separator: " — ")
+        titles[id] = given ?? text
         return text
     }
 
@@ -1031,8 +1035,9 @@ final class Overviews {
             self.active = o
             o.takeKeys()
         }
-        o.renamed = { [unowned self] id, name in
+        o.renamed = { [unowned self, weak o] id, name in
             renamed(id, name)
+            o?.relabel(id)
             search()
         }
         o.clearSearch = { [unowned self] in
