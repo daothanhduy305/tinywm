@@ -90,7 +90,7 @@ final class Runtime {
         let saved = UserDefaults.standard.stringArray(forKey: Defaults.disabledDisplays) ?? []
         displays = StripDisplays(windows: windows, disabled: Set(saved),
                                  configure: { hooks.attach($0, $1) }, discard: { hooks.detach($0) })
-        release = WindowRelease(windows: windows, displays: { NSScreen.screens.map { Screens.axRect($0.frame) } })
+        release = WindowRelease(windows: windows, displays: { NSScreen.screens.map { Screens.axRect($0.visibleFrame) } })
         arrivals = WindowArrivals(windows: windows)
         persistence = LayoutPersistence(windows: windows, displays: displays)
         focusKeeper = FocusKeeper(windows: windows)

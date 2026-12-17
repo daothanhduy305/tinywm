@@ -15,7 +15,8 @@ public final class WindowRelease {
     private var released = false
     private var signalSources: [DispatchSourceSignal] = []
 
-    /// `displays` returns the current screen frames, used to keep restored frames reachable.
+    /// `displays` returns screen areas excluding the menu bar and Dock so rescued windows
+    /// won’t be mistaken for fullscreen windows on the next launch.
     public init(windows: AXWindows, displays: @escaping () -> [Rect]) {
         self.windows = windows
         self.displays = displays
