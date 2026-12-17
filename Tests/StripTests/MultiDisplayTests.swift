@@ -95,6 +95,22 @@ private func overlapsAny(_ r: Rect, _ others: [Rect]) -> Bool { others.contains 
         #expect(s.y == 598)
     }
 
+    @Test func aColumnAtTheScreenEdgeKeepsASliverDespiteRounding() throws {
+        let screen = rect(0, 0, 1800, 1000)
+        let neighbour = rect(-1588, -1410, 2560, 1410)
+        let h = Hideaway(screen: screen, others: [neighbour])
+        let m = StripMetrics(viewport: screen, gap: 8)
+        var s = Strip()
+        s.columns = [0.95, 0.95, 1.0].enumerated().map { i, width in
+            Column(id: "c\(i)", windows: ["w\(i)"], width: width)
+        }
+        s.focusedColumn = 2
+        s.scroll = scrollToFocus(s, m, mode: .fit)
+        let middle = try #require(stripFrames(s, m, hideaway: h)["w1"])
+        #expect(abs(middle.maxX - (screen.x + 2)) < 0.01)
+        #expect(!h.touchesOthers(middle))
+    }
+
     @Test func aColumnPeekingOntoANeighbourIsTrimmedButOneOnAFreeSideIsKept() {
         var s = Strip()
         s.columns = (0..<3).map { Column(id: "c\($0)", windows: ["w\($0)"], width: 0.4) }

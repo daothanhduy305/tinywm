@@ -40,9 +40,9 @@ public func stripFrames(
                 r.y = max(v.y, min(r.y, v.maxY - r.height))
             }
             if clamp {
-                if r.maxX <= v.x {
+                if r.maxX <= v.x + sliver {
                     r = hideaway.sliver(r, pastRight: false, sliver: sliver)
-                } else if r.x >= v.maxX {
+                } else if r.x >= v.maxX - sliver {
                     r = hideaway.sliver(r, pastRight: true, sliver: sliver)
                 } else if (r.x < v.x || r.maxX > v.maxX), hideaway.touchesOthers(r) {
                     // ponytail: an app whose minimum width is above the trimmed width still widens onto
