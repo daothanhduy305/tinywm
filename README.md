@@ -78,6 +78,9 @@ while Accessibility is missing. Trackpad clashes are on the Gestures page.
 Choose **Preferences…** (⌘,) in the menu-bar menu. The sidebar has General, Overview,
 Key bindings, Gestures, Rules and About. Changes write to the config file and apply at once. Your comments and
 other lines stay. Hand edits also appear in Preferences. Reset a binding to restore its default.
+Click a binding and press the keys to record it. Esc cancels and Delete unbinds.
+If another app or macOS takes the shortcut, click the keyboard icon and type it instead.
+Leave out the meta key. Type `shift+option+h` or `esc`, then press Return or click **Set**.
 You can also edit `~/.config/tinywm/config` yourself.
 Launch at login uses the macOS login item.
 

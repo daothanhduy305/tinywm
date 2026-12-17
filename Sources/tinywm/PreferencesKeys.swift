@@ -106,22 +106,57 @@ struct PreferencesRecorder: View {
     @State private var saved = false
     @State private var id = UUID()
 
+    @State private var typing = false
+    @State private var draft = ""
+    @State private var parseError: String?
+
     var body: some View {
-        Button {
-            stop("restart")
-            start()
-            // Other recorders stop; this one ignores its own note, which may arrive after start.
-            NotificationCenter.default.post(name: Self.startedRecording, object: id)
-        } label: {
-            Text(monitor == nil ? keyLabel(chord, meta: meta) : "Press a key…")
-                .foregroundStyle(saved ? Color.accentColor : .primary)
-                .frame(minWidth: 70)
+        HStack(spacing: 4) {
+            Button {
+                stop("restart")
+                start()
+                // Other recorders stop; this one ignores its own note, which may arrive after start.
+                NotificationCenter.default.post(name: Self.startedRecording, object: id)
+            } label: {
+                Text(monitor == nil ? keyLabel(chord, meta: meta) : "Press a key…")
+                    .foregroundStyle(saved ? Color.accentColor : .primary)
+                    .frame(minWidth: 70)
+            }
+            // One button whose look changes; swapping button styles would replace the view and end recording.
+            .buttonStyle(.bordered)
+            .tint(monitor == nil ? nil : Color.accentColor)
+            .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.accentColor, lineWidth: monitor == nil ? 0 : 2))
+            .help("Click, then press the key, with or without the meta key. Esc cancels. Delete unbinds.")
+
+            Button {
+                stop("typing")
+                NotificationCenter.default.post(name: Self.startedRecording, object: id)
+                draft = chord.map { StripConfig.describe($0, meta: meta) } ?? ""
+                parseError = nil
+                typing = true
+            } label: {
+                Image(systemName: "keyboard")
+            }
+            .buttonStyle(.borderless)
+            .help("Type a key binding without the meta key")
+            .accessibilityLabel("Type a key binding")
+            .popover(isPresented: $typing) {
+                VStack(alignment: .leading) {
+                    HStack {
+                        TextField("Key binding", text: $draft, prompt: Text("shift+h"))
+                            .textFieldStyle(.roundedBorder)
+                            .onSubmit { setBinding() }
+                        Button("Set") { setBinding() }
+                    }
+                    if let parseError {
+                        Text(parseError).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .frame(width: 260)
+                .padding()
+                .onExitCommand { typing = false }
+            }
         }
-        // One button whose look changes; swapping button styles would replace the view and end recording.
-        .buttonStyle(.bordered)
-        .tint(monitor == nil ? nil : Color.accentColor)
-        .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.accentColor, lineWidth: monitor == nil ? 0 : 2))
-        .help("Click, then press the key, with or without the meta key. Esc cancels. Delete unbinds.")
         .onReceive(NotificationCenter.default.publisher(for: Self.startedRecording)) { note in
             if note.object as? UUID != id { stop("another recorder") }
         }
@@ -129,6 +164,20 @@ struct PreferencesRecorder: View {
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) { note in
             // Only our own window losing focus ends recording; tinywm's other windows come and go.
             if let window, note.object as? NSWindow === window { stop("window resigned key") }
+        }
+    }
+
+    private func setBinding() {
+        do {
+            let chord = try StripConfig.chord(typed: draft, meta: meta)
+            typing = false
+            // Let the popover close before a possible clash alert.
+            DispatchQueue.main.async {
+                recorded(chord)
+                flash()
+            }
+        } catch {
+            parseError = error.localizedDescription
         }
     }
 

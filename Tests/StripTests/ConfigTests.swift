@@ -9,6 +9,42 @@ private func key(_ name: String, shift: Bool = false, alt: Bool = false, control
     Chord(keyCode: KeyNames.codes[name]!, shift: shift, option: alt, control: control)
 }
 
+@Suite struct TypedChordTests {
+    @Test func acceptsAliasesAndSpaces() throws {
+        #expect(try StripConfig.chord(typed: " Shift + ALT + H ", meta: .rightCommand) == key("h", shift: true, alt: true))
+        #expect(try StripConfig.chord(typed: "opt+h", meta: .rightCommand) == key("h", alt: true))
+        #expect(try StripConfig.chord(typed: "Cmd + X", meta: .controlOption) == key("x", alt: true))
+        #expect(try StripConfig.chord(typed: "esc", meta: .rightCommand) == key("esc"))
+        #expect(StripConfig.parse("bind move-left = shift + opt + h").config.bindings["move-left"] == key("h", shift: true, alt: true))
+    }
+
+    @Test func reportsParserMessages() {
+        let cases: [(String, MetaModifier, String)] = [
+            ("", .rightCommand, "missing key in ''"),
+            ("banana", .rightCommand, "unknown key 'banana'"),
+            ("alt+option+h", .rightCommand, "option is given twice"),
+            ("cmd+h", .rightCommand, "command is not available with meta = right-command; use option"),
+            ("opt+h", .controlOption, "option is already part of control-option; use command for the extra modifier")
+        ]
+        for (text, meta, message) in cases {
+            do {
+                _ = try StripConfig.chord(typed: text, meta: meta)
+                Issue.record("Accepted invalid binding '\(text)'")
+            } catch {
+                #expect(error.localizedDescription == message)
+            }
+        }
+    }
+
+    @Test func descriptionRoundTrips() throws {
+        for meta in [MetaModifier.rightCommand, .controlOption] {
+            let chord = key("left", shift: true, alt: true, control: meta == .rightCommand)
+            let text = StripConfig.describe(chord, meta: meta)
+            #expect(try StripConfig.chord(typed: text, meta: meta) == chord)
+        }
+    }
+}
+
 @Suite struct ControlModifierTests {
     @Test func controlIsAnExtraModifierWithRightCommand() {
         let r = StripConfig.parse("bind move-left = control+n\nbind move-right = ctrl+shift+i")

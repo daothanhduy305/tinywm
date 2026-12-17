@@ -66,7 +66,10 @@ public struct StripConfig: Equatable, Sendable {
 
     // MARK: Parsing
 
-    private struct Failure: Error { let message: String }
+    private struct Failure: LocalizedError {
+        let message: String
+        var errorDescription: String? { message }
+    }
 
     enum Statement {
         case setting(String, String)
@@ -290,14 +293,23 @@ public struct StripConfig: Equatable, Sendable {
         return v
     }
 
+    public static func chord(typed text: String, meta: MetaModifier) throws -> MetaKeyBindings.Chord {
+        try chord(text.lowercased(), meta: meta)
+    }
+
     /// `shift+option+key`. The fourth modifier is option with right ⌘ as meta and command with ⌃⌥.
     /// Control is a further one with right ⌘; ⌃⌥ already holds it.
     private static func chord(_ text: String, meta: MetaModifier) throws -> MetaKeyBindings.Chord {
-        let parts = text.split(separator: "+", omittingEmptySubsequences: false).map(String.init)
+        let parts = text.split(separator: "+", omittingEmptySubsequences: false).map { $0.trimmingCharacters(in: .whitespaces) }
         guard let keyName = parts.last, !keyName.isEmpty else { throw Failure(message: "missing key in '\(text)'") }
         guard let code = KeyNames.codes[keyName] else { throw Failure(message: "unknown key '\(keyName)'") }
         var shift = false, alt = false, control = false
-        for m in parts.dropLast() {
+        for part in parts.dropLast() {
+            let m = switch part {
+            case "alt", "opt": "option"
+            case "cmd": "command"
+            default: part
+            }
             switch (m, meta) {
             case ("shift", _):
                 guard !shift else { throw Failure(message: "shift is given twice") }

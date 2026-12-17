@@ -123,6 +123,8 @@ Key bindings, Gestures, Rules and About. About shows the version, the permission
 other lines stay. Hand edits also appear in Preferences. Reset a binding to restore its default.
 To change a binding, click it and press the key, with or without the meta key. The button
 lights up while it waits. Esc cancels and Delete unbinds.
+If another app or macOS takes the shortcut, click the keyboard icon and type it instead.
+Leave out the meta key. Type `shift+option+h` or `esc`, then press Return or click **Set**.
 You can also edit `~/.config/tinywm/config` yourself.
 Launch at login uses the macOS login item.
 tinywm's own windows (Preferences) float and appear on the overview's shelf.
@@ -174,6 +176,8 @@ unbind focus-left-arrow         # removes a default binding
 - Extra modifiers: `shift`, `option` and `control`, joined with `+` (`shift+option+left`,
   `control+h`). With `meta = control-option` the extra modifier is `command` instead of
   `option`, and `control` is not available, since ⌃ is already part of the meta key.
+  You can write `alt` or `opt` for `option`, `cmd` for `command` and `ctrl` for `control`.
+  You can use spaces around `+` in `bind` lines and Preferences, but the key in a `run` or `send` line must have no spaces.
 - If two lines put actions on one key, the later line wins and the clash is reported. A line
   that takes the key of a shipped default unbinds that default without a report.
 - Action names are listed in the table below and in the template.
