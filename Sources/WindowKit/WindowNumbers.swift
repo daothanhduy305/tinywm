@@ -117,16 +117,25 @@ public enum WindowNumbers {
         return found
     }
 
+    private static func descriptions(_ numbers: [CGWindowID]) -> [[String: Any]] {
+        var values = numbers.map { UnsafeRawPointer(bitPattern: UInt($0)) }
+        let array = CFArrayCreate(nil, &values, values.count, nil)
+        return CGWindowListCreateDescriptionFromArray(array) as? [[String: Any]] ?? []
+    }
+
+    public static func bounds(of number: CGWindowID) -> Rect? {
+        guard let b = descriptions([number]).first?[kCGWindowBounds as String] as? [String: Double],
+              let x = b["X"], let y = b["Y"], let width = b["Width"], let height = b["Height"] else { return nil }
+        return Rect(x: x, y: y, width: width, height: height)
+    }
+
     /// Which of these windows still exist, and whether each is shown. An app's hidden tab, a
     /// minimized window or one of a hidden app still exists but is not shown. Asks only the window
     /// server, never the app, so it is quick and never waits.
     public static func states(_ numbers: [CGWindowID]) -> [CGWindowID: Bool] {
         guard !numbers.isEmpty else { return [:] }
-        var values = numbers.map { UnsafeRawPointer(bitPattern: UInt($0)) }
-        let array = CFArrayCreate(nil, &values, values.count, nil)
-        let list = CGWindowListCreateDescriptionFromArray(array) as? [[String: Any]] ?? []
         var states: [CGWindowID: Bool] = [:]
-        for info in list {
+        for info in descriptions(numbers) {
             guard let id = info[kCGWindowNumber as String] as? CGWindowID else { continue }
             states[id] = info[kCGWindowIsOnscreen as String] as? Bool ?? false
         }

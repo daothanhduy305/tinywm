@@ -449,6 +449,8 @@ also uses that many fingers (switching Spaces, Mission Control or three-finger d
 to every swipe, and the menu shows a warning that opens Trackpad settings. Turn the macOS
 gesture off or move it to the other finger count, or set `swipe-fingers` to the count macOS does not use.
 
+tinywm lists the trackpads again after a wake or an unlock.
+
 ## Layout persistence
 
 tinywm writes `~/Library/Application Support/tinywm/layout.json` about a second after the layout
@@ -494,6 +496,8 @@ An app that quits during the lock, as one updating itself does, keeps its window
 new windows wait, and when the hold ends they take those slots, matched by app and title as a
 restore matches them. Each window's app and title are noted as the lock begins, since a quitting
 app blanks its titles. New windows no slot claims join the usual way.
+If an app moves a window from another workspace back on screen, as some do when displays wake,
+tinywm parks it again.
 
 When a tiled window closes, its column width is kept for its app in the user defaults. The
 app's next window opens at that width. Apps tinywm has not seen yet use `default-width`.
@@ -505,6 +509,9 @@ after a short pause, since an app moving to another display ignores size changes
 only a window still off then counts as refusing. Nothing is saved per app; the fit
 lasts until the column's share or the screen changes, and then the window is asked again.
 Windows off the screen or trimmed beside another display never change their column's width.
+
+Some apps, like ChatGPT, report a frame bigger than the window they draw. tinywm measures the
+horizontal margins from the window server and requests a wider frame so the drawn window fills the slot’s width.
 
 Heights work the same way for a window alone in its column. Some apps, such as Chromium-based
 browsers on some displays, come back taller than asked. After the same second ask, tinywm keeps

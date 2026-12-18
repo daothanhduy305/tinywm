@@ -379,6 +379,7 @@ final class WindowLifecycle {
         ) { [weak self] _ in
             MainActor.assumeIsolated { self?.focusMoved() }
         }
+        windows.onMarginChanged = { [unowned self] id in snapBack(id) }
         windows.onFocusRequested.append { [unowned self] id in
             guard let pid = windows.pid(of: id) else { return }
             focusRequest.asked(id, app: pid, at: ProcessInfo.processInfo.systemUptime)
@@ -499,6 +500,11 @@ final class WindowLifecycle {
         }
     }
 
+    private func canJoinDisplay(_ id: String, at now: Rect) -> Bool {
+        !arrivals.isPending(id) && !persistence.isRestoring && !relaunched.contains { $0.id == id }
+            && displays.engine(owning: now) != nil
+    }
+
     /// Sends a window the user moved or resized back to its slot, or takes it off or onto a strip.
     private func frameChanged(_ id: String, _ now: Rect) {
         if windows.isFullScreen(id) {
@@ -510,6 +516,12 @@ final class WindowLifecycle {
             return
         }
         if let engine = displays.engine(holding: id) {
+            if displays.strayParked(id, at: now) != nil {
+                Log.note("place", "\(Log.name(id)) moved on screen to \(Log.rect(now)) from another workspace; parked again")
+                snapBack(id)
+                return
+            }
+            if engine.parkedFrame(of: id) != nil { return }
             if let asked = engine.frame(of: id), abs(now.x - asked.x) < 2, abs(now.y - asked.y) < 2 {
                 if userResized(id, now) { snapBack(id) }
                 return
@@ -523,10 +535,10 @@ final class WindowLifecycle {
                 displays.floatingMoved(id, to: now)
                 focusMoved()
             }
-        } else if !arrivals.isPending(id), displays.engine(owning: now) != nil {
+        } else if canJoinDisplay(id, at: now) {
             recognize(id, log: false) { [unowned self] r, _ in
                 guard r.placement == .tiled || r.placement == .floating, displays.engine(holding: id) == nil,
-                      !arrivals.isPending(id), displays.engine(owning: now) != nil else { return }
+                      canJoinDisplay(id, at: now) else { return }
                 if let slot = fullScreenSlots.removeValue(forKey: id), displays.restore(id, to: slot) {
                     Log.note("place", "\(Log.name(id)) left fullscreen; it returns to its slot \(slot)")
                     return
@@ -574,7 +586,8 @@ final class WindowLifecycle {
 
     private func settle(_ id: String, at now: Rect) {
         guard !windows.isFullScreen(id) else { return frameChanged(id, now) }
-        guard let engine = displays.engine(holding: id), let asked = engine.frame(of: id),
+        guard let engine = displays.engine(holding: id),
+              let asked = engine.frame(of: id) ?? displays.strayParked(id, at: now),
               displays.engine(owning: now) != nil,
               abs(now.x - asked.x) >= 2 || abs(now.y - asked.y) >= 2 || userResized(id, now) else { return }
         // macOS keeps moving a window whose slot it will not allow, such as one at the very

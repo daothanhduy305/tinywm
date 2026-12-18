@@ -95,6 +95,10 @@ public final class StripEngine {
         strip.column(of: id) != nil ? targetFrames[id] : nil
     }
 
+    public func parkedFrame(of id: String) -> Rect? {
+        parked.contains(id) ? targetFrames[id] : nil
+    }
+
     /// Whether a window on the active strip is narrowed to the part of its column on screen,
     /// as beside another display. Its width then says nothing about what its app accepts.
     public func isTrimmed(_ id: String) -> Bool {

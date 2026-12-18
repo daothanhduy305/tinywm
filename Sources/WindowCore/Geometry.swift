@@ -64,3 +64,26 @@ extension Rect {
                     width: width, height: height)
     }
 }
+
+public struct Margin: Equatable, Sendable {
+    public static let zero = Margin(left: 0, top: 0, right: 0, bottom: 0)
+    public var left, top, right, bottom: Double
+
+    public static func between(frame: Rect, visible: Rect) -> Margin? {
+        // A full-height column cannot grow past the screen. StripEngine handles height differences.
+        let left = visible.x - frame.x
+        let right = frame.maxX - visible.maxX
+        let sides = [left, right]
+        guard sides.allSatisfy({ (-0.5...40).contains($0) }) else { return nil }
+        guard sides.contains(where: { $0 > 0.5 }) else { return .zero }
+        return Margin(left: max(0, left), top: 0, right: max(0, right), bottom: 0)
+    }
+
+    public func grow(_ r: Rect) -> Rect {
+        Rect(x: r.x - left, y: r.y - top, width: r.width + left + right, height: r.height + top + bottom)
+    }
+
+    public func shrink(_ r: Rect) -> Rect {
+        Rect(x: r.x + left, y: r.y + top, width: r.width - left - right, height: r.height - top - bottom)
+    }
+}

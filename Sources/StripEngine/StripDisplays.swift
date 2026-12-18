@@ -220,6 +220,16 @@ public final class StripDisplays {
         engines.values.first { $0.workspaces.workspace(of: id) != nil }
     }
 
+    public func strayParked(_ id: String, at now: Rect) -> Rect? {
+        guard let parked = engine(holding: id)?.parkedFrame(of: id) else { return nil }
+        // macOS keeps ~40 pt of a parked window on screen.
+        let onScreen = infos.contains { display in
+            guard let overlap = now.overlap(display.frame) else { return false }
+            return overlap.width > 100 && overlap.height > 100
+        }
+        return onScreen ? parked : nil
+    }
+
     /// A window that just opened joins the display the user last worked on, next to its focused
     /// window, wherever the app put it. A floating window stays on the display it opened on,
     /// since dialogs open over the window they belong to.

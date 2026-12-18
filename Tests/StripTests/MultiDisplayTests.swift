@@ -211,6 +211,22 @@ private func overlapsAny(_ r: Rect, _ others: [Rect]) -> Bool { others.contains 
         #expect(d.engines["A"]?.workspaces.workspace(of: "z") != nil)
     }
 
+    @Test func aParkedWindowIsStrayOnlyWhenItComesBackOnScreen() throws {
+        let (d, w) = make()
+        d.update([a])
+        let now = rect(100, 100, 300, 300)
+        d.windowAdded("x", frame: now)
+        w.focusedWindow = "x"; d.windowFocused("x")
+        d.newWindowAdded("W", frame: now, openOn: OpenOn(workspace: 2))
+        let parked = try #require(w.frames["W"])
+        let sliver = rect(a.visible.maxX - 1, -46, parked.width, parked.height)
+        #expect(d.strayParked("W", at: parked) == nil)
+        #expect(d.strayParked("W", at: sliver) == nil)
+        #expect(d.strayParked("W", at: rect(a.frame.maxX - 40, 100, 300, 300)) == nil)
+        #expect(d.strayParked("W", at: now) == parked)
+        #expect(d.strayParked("x", at: now) == nil)
+    }
+
     @Test func anOpenOnRuleSendsANewWindowToAnotherWorkspace() {
         let (d, w) = make()
         d.update([a, b])

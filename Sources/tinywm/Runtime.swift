@@ -480,6 +480,8 @@ final class Runtime {
 
     // MARK: Swipes
 
+    private var pendingRestart: DispatchWorkItem?
+
     /// Trackpad swipes: sideways drags the strip under the fingers and settles on a column,
     /// up or down steps one workspace, with content following the fingers' direction.
     private func startSwipes() {
@@ -505,17 +507,29 @@ final class Runtime {
         }
         touches.start()
         scrollTap.start()
-        NSWorkspace.shared.notificationCenter.addObserver(
-            forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
-        ) { [weak self] _ in
-            // The trackpads come back a moment after the wake notice.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
-                MainActor.assumeIsolated {
-                    guard let self else { return }
-                    Log.note("swipe", "trackpads listed again after wake: \(self.touches.restart())")
-                }
+        let wake: [(NotificationCenter, Notification.Name)] = [
+            (NSWorkspace.shared.notificationCenter, NSWorkspace.didWakeNotification),
+            (NSWorkspace.shared.notificationCenter, NSWorkspace.screensDidWakeNotification),
+            (DistributedNotificationCenter.default(), Notification.Name("com.apple.screenIsUnlocked")),
+        ]
+        for (center, name) in wake {
+            center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.restartTrackpadsSoon() }
             }
         }
+    }
+
+    private func restartTrackpadsSoon() {
+        pendingRestart?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                Log.note("swipe", "trackpads listed again after wake: \(self.touches.restart())")
+            }
+        }
+        pendingRestart = work
+        // The trackpads come back a moment after the wake notice.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1, execute: work)
     }
 
     private func handle(_ event: SwipeRecognizer.Event) {

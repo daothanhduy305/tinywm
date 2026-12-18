@@ -33,6 +33,9 @@ public final class Multitouch {
         }
     }
 
+    private var deviceList: CFArray?
+    // shortcut: a stopped device must never be freed, or its dealloc stops it again and crashes; this keeps a few small objects per wake.
+    private var retiredLists: [CFArray] = []
     private var devices: [UnsafeMutableRawPointer] = []
     private var stop: StopFn?
     nonisolated(unsafe) fileprivate static var current: Multitouch?
@@ -62,6 +65,7 @@ public final class Multitouch {
         stop = unsafeBitCast(stopSym, to: StopFn.self)
 
         guard let list = create()?.takeRetainedValue() else { return false }
+        deviceList = list
         Self.current = self
         for i in 0..<CFArrayGetCount(list) {
             guard let raw = CFArrayGetValueAtIndex(list, i) else { continue }
@@ -73,11 +77,12 @@ public final class Multitouch {
         return !devices.isEmpty
     }
 
-    /// Drops the devices and lists them again. Waking from sleep replaces the trackpad devices,
-    /// and the old ones never send another frame.
+    /// Stops the old devices once and keeps them. Lists the replacement trackpads after wake.
     @discardableResult
     public func restart() -> Bool {
         for device in devices { stop?(device) }
+        if let deviceList { retiredLists.append(deviceList) }
+        deviceList = nil
         devices = []
         Self.pending.withLock { $0 = [] }
         Self.setTouching(0)

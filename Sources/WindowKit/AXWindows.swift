@@ -220,6 +220,8 @@ public final class AXWindows: WindowSystem {
         /// The frame as last read: when first seen, after each of tinywm's writes, and after
         /// each move or resize the app reports.
         var frame: Rect?
+        var margin: Margin?
+        var pendingMargin: Margin?
         /// The size last written, to tell a resize from a move.
         var writtenSize: Size?
         /// Whether the window was fullscreen when its frame was last read.
@@ -227,6 +229,8 @@ public final class AXWindows: WindowSystem {
     }
     private var tracked: [String: Tracked] = [:]
     private var ids: [AXRef: String] = [:]
+
+    public var onMarginChanged: (String) -> Void = { _ in }
 
     /// Every window known now.
     public var allIDs: [String] { Array(tracked.keys) }
@@ -311,7 +315,9 @@ public final class AXWindows: WindowSystem {
                                   isTileable: seen.isTileable, isDockable: seen.isDockable, frame: seen.frame,
                                   isFocused: focused.map { CFEqual($0, ref.element) } ?? false)
             DispatchQueue.main.async { MainActor.assumeIsolated {
-                guard self.tracked[id] != nil else { return completion(nil) }
+                guard let current = self.tracked[id] else { return completion(nil) }
+                var reading = reading
+                if let margin = current.margin { reading.frame = reading.frame.map(margin.shrink) }
                 self.tracked[id]?.title = reading.title
                 self.tracked[id]?.isFullScreen = seen.isFullScreen
                 if let frame = reading.frame { self.tracked[id]?.frame = frame }
@@ -362,10 +368,30 @@ public final class AXWindows: WindowSystem {
         guard let w = tracked[id] else { completion(nil); return }
         let ref = w.ref, pid = w.pid
         queue(for: pid).async {
-            let (frame, fullScreen) = AX.frameAndFullScreen(ref.element)
+            let (raw, fullScreen) = AX.frameAndFullScreen(ref.element)
+            let bounds = w.number.flatMap(WindowNumbers.bounds)
+            let measured = raw.flatMap { frame in bounds.flatMap { Margin.between(frame: frame, visible: $0) } }
             DispatchQueue.main.async { MainActor.assumeIsolated {
-                if let frame { self.tracked[id]?.frame = frame }
-                self.tracked[id]?.isFullScreen = fullScreen
+                guard var current = self.tracked[id] else { return completion(nil) }
+                current.isFullScreen = fullScreen
+                // The window server can lag behind AX during a move.
+                let changed = measured != nil && measured == current.pendingMargin && measured != (current.margin ?? .zero)
+                if let measured { current.pendingMargin = measured }
+                if changed {
+                    let margin = measured == .zero ? nil : measured
+                    if let landed = current.landed {
+                        let original = current.margin?.grow(landed) ?? landed
+                        current.landed = margin?.shrink(original) ?? original
+                    }
+                    current.margin = margin
+                }
+                let frame = raw.map { current.margin?.shrink($0) ?? $0 }
+                if let frame { current.frame = frame }
+                self.tracked[id] = current
+                if changed {
+                    Log.note("ax", "\(id) has a margin of \(String(describing: measured)); writes grow by it")
+                    self.onMarginChanged(id)
+                }
                 completion(frame)
             } }
         }
@@ -384,21 +410,22 @@ public final class AXWindows: WindowSystem {
         tracked[id]?.writtenSize = Size(width: rect.width, height: rect.height)
         queue.async {
             let began = CACurrentMediaTime()
-            AX.setFrame(ref.element, rect)
-            let actual = AX.frame(ref.element)
+            AX.setFrame(ref.element, w.margin?.grow(rect) ?? rect)
+            let raw = AX.frame(ref.element)
             let took = CACurrentMediaTime() - began
             if took > 0.05 { Log.note("ax", "slow write to \(id): \(Int(took * 1000)) ms") }
-            if let actual, abs(actual.width - rect.width) > 2 || abs(actual.height - rect.height) > 2 {
-                Log.note("ax", "\(id) took \(Log.rect(actual)) when asked \(Log.rect(rect))")
-            }
             DispatchQueue.main.async { MainActor.assumeIsolated {
-                    if let actual {
-                        self.tracked[id]?.landed = actual
-                        self.tracked[id]?.frame = actual
+                let margin = self.tracked[id]?.margin
+                let actual = raw.map { margin?.shrink($0) ?? $0 }
+                if let actual {
+                    if abs(actual.width - rect.width) > 2 || abs(actual.height - rect.height) > 2 {
+                        Log.note("ax", "\(id) took \(Log.rect(actual)) when asked \(Log.rect(rect))")
                     }
-                    completion(actual)
+                    self.tracked[id]?.landed = actual
+                    self.tracked[id]?.frame = actual
                 }
-            }
+                completion(actual)
+            } }
         }
         if resized { scheduleNudge(id, rect) } else if nudgeTargets[id] != nil { nudgeTargets[id] = rect }
     }
@@ -439,7 +466,7 @@ public final class AXWindows: WindowSystem {
               let w = tracked[id] else { return }
         let ref = w.ref
         let queue = queue(for: w.pid)
-        queue.async { AX.nudge(ref.element, rect) }
+        queue.async { AX.nudge(ref.element, w.margin?.grow(rect) ?? rect) }
     }
 
     /// While something covers the windows, such as the motion pictures, nudges wait: an app that
